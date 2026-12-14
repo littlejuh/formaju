@@ -55,6 +55,7 @@ Título, texto e álbuns ficam em `ensaio`, no `public/config.js`.
 - Totais de pessoas na colação e na festa (contando acompanhantes)
 - Baixar a lista como planilha CSV (abre no Excel / Google Sheets)
 - Aprovar recados novos (eles só aparecem no mural depois de aprovados), ocultar ou apagar
+- **Gastos da festa**: checklist do que contratar, com valor fechado ou por pessoa (sem número de pessoas, usa quem confirmou presença na festa), marcação de contratado/pago e totais
 
 ## Variáveis de ambiente
 

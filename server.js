@@ -27,9 +27,9 @@ console.log(`💾 Dados em ${DB_FILE}`);
 function loadDb() {
   try {
     const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    return { presencas: db.presencas || [], recados: db.recados || [] };
+    return { presencas: db.presencas || [], recados: db.recados || [], gastos: db.gastos || [] };
   } catch {
-    return { presencas: [], recados: [] };
+    return { presencas: [], recados: [], gastos: [] };
   }
 }
 
@@ -214,6 +214,48 @@ app.patch('/api/admin/recados/:id', requireAdmin, (req, res) => {
 
 app.delete('/api/admin/recados/:id', requireAdmin, (req, res) => {
   db.recados = db.recados.filter((r) => r.id !== req.params.id);
+  saveDb();
+  res.json({ ok: true });
+});
+
+// Gastos da festa: checklist do que contratar. Valores em centavos para a soma não errar;
+// "por pessoa" multiplica pelas pessoas informadas ou, se ficar vazio, pelas confirmadas na festa.
+function lerGasto(body, g = {}) {
+  if ('nome' in body) g.nome = clean(body.nome, 80);
+  if ('tipo' in body) g.tipo = body.tipo === 'pessoa' ? 'pessoa' : 'fixo';
+  if ('centavos' in body) g.centavos = Math.max(0, Math.min(1e10, Math.round(Number(body.centavos)) || 0));
+  if ('pessoas' in body) {
+    const n = parseInt(body.pessoas, 10);
+    g.pessoas = n > 0 ? Math.min(n, 5000) : null;
+  }
+  if ('obs' in body) g.obs = clean(body.obs, 200);
+  if ('contratado' in body) g.contratado = Boolean(body.contratado);
+  if ('pago' in body) g.pago = Boolean(body.pago);
+  return g;
+}
+
+app.get('/api/admin/gastos', requireAdmin, (req, res) => res.json({ pessoasFesta: resumo().festa, gastos: db.gastos }));
+
+app.post('/api/admin/gastos', requireAdmin, (req, res) => {
+  const g = lerGasto(req.body, { tipo: 'fixo', centavos: 0, pessoas: null, obs: '', contratado: false, pago: false });
+  if (!g.nome || g.nome.length < 2) return res.status(400).json({ erro: 'Informe o item.' });
+  db.gastos.push({ id: crypto.randomUUID(), criadoEm: new Date().toISOString(), ...g });
+  saveDb();
+  res.status(201).json(g);
+});
+
+app.patch('/api/admin/gastos/:id', requireAdmin, (req, res) => {
+  const gasto = db.gastos.find((g) => g.id === req.params.id);
+  if (!gasto) return res.status(404).json({ erro: 'Item não encontrado.' });
+  const novo = lerGasto(req.body, { ...gasto });
+  if (!novo.nome || novo.nome.length < 2) return res.status(400).json({ erro: 'Informe o item.' });
+  Object.assign(gasto, novo);
+  saveDb();
+  res.json(gasto);
+});
+
+app.delete('/api/admin/gastos/:id', requireAdmin, (req, res) => {
+  db.gastos = db.gastos.filter((g) => g.id !== req.params.id);
   saveDb();
   res.json({ ok: true });
 });
